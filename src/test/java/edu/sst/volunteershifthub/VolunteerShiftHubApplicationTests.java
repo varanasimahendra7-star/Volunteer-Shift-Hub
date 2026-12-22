@@ -48,7 +48,7 @@ class VolunteerShiftHubApplicationTests {
     }
 
     @Test
-    void sampleWalkthroughWorks() throws Exception {
+    void sampleWalkthroughAndReadEndpointsWork() throws Exception {
         long profileId = postProfile(
                 "River Cleanup Collective",
                 "river-team@example.test",
@@ -63,17 +63,34 @@ class VolunteerShiftHubApplicationTests {
                 profileId
         );
 
+        mockMvc.perform(get("/api/profiles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id", is((int) profileId)));
+
+        mockMvc.perform(get("/api/profiles/{id}", profileId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizationName", is("River Cleanup Collective")));
+
+        mockMvc.perform(get("/api/listings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id", is((int) shiftId)));
+
+        mockMvc.perform(get("/api/listings/{id}", shiftId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title", is("Riverside sorting shift")))
+                .andExpect(jsonPath("$.organizerId", is((int) profileId)));
+
         mockMvc.perform(get("/api/profiles/search").param("tag", "EnViRoNmEnT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id", is((int) profileId)))
-                .andExpect(jsonPath("$[0].organizationName", is("River Cleanup Collective")));
+                .andExpect(jsonPath("$[0].id", is((int) profileId)));
 
         mockMvc.perform(get("/api/listings/search").param("tag", "ClEaNuP"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id", is((int) shiftId)))
-                .andExpect(jsonPath("$[0].title", is("Riverside sorting shift")));
+                .andExpect(jsonPath("$[0].id", is((int) shiftId)));
 
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", profileId))
                 .andExpect(status().isOk())
@@ -83,7 +100,7 @@ class VolunteerShiftHubApplicationTests {
     }
 
     @Test
-    void putAndPatchKeepIdAndPreserveOmittedFields() throws Exception {
+    void putAndPatchKeepIdAndPreserveNullOrOmittedFields() throws Exception {
         long profileId = postProfile(
                 "City Gardeners",
                 "team@citygardeners.test",
@@ -119,12 +136,38 @@ class VolunteerShiftHubApplicationTests {
                 .andExpect(jsonPath("$.email", is("TEAM@citygardeners.test")))
                 .andExpect(jsonPath("$.mission", is("Weekend community planting")));
 
+        // Explicit null keeps the existing value unchanged
+        mockMvc.perform(patch("/api/profiles/{id}", profileId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "mission": null
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mission", is("Weekend community planting")));
+
         long shiftId = postShift(
                 "Compost bin setup",
                 "Sunday 10:00 near tool shed",
                 "[\"gardening\", \"compost\"]",
                 profileId
         );
+
+        mockMvc.perform(put("/api/listings/{id}", shiftId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Compost and mulch setup",
+                                  "description": "Sunday 10:30 near tool shed",
+                                  "causeTags": ["gardening", "soil"],
+                                  "organizerId": %d
+                                }
+                                """.formatted(profileId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is((int) shiftId)))
+                .andExpect(jsonPath("$.title", is("Compost and mulch setup")))
+                .andExpect(jsonPath("$.causeTags", containsInAnyOrder("gardening", "soil")));
 
         mockMvc.perform(patch("/api/listings/{id}", shiftId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -136,8 +179,8 @@ class VolunteerShiftHubApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id", is((int) shiftId)))
                 .andExpect(jsonPath("$.title", is("Morning compost setup")))
-                .andExpect(jsonPath("$.description", is("Sunday 10:00 near tool shed")))
-                .andExpect(jsonPath("$.causeTags", containsInAnyOrder("gardening", "compost")))
+                .andExpect(jsonPath("$.description", is("Sunday 10:30 near tool shed")))
+                .andExpect(jsonPath("$.causeTags", containsInAnyOrder("gardening", "soil")))
                 .andExpect(jsonPath("$.organizerId", is((int) profileId)));
     }
 
@@ -180,7 +223,7 @@ class VolunteerShiftHubApplicationTests {
         mockMvc.perform(get("/api/listings/by-owner/999"))
                 .andExpect(status().isNotFound());
 
-        // Invalid input & explicit null in PATCH -> 400
+        // Invalid input on POST and blank value on PATCH -> 400
         mockMvc.perform(post("/api/profiles")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -197,7 +240,7 @@ class VolunteerShiftHubApplicationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "mission": null
+                                  "mission": "   "
                                 }
                                 """))
                 .andExpect(status().isBadRequest());

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -70,19 +71,20 @@ public class OrganizerProfileService {
     public OrganizerProfileResponse patch(Long id, OrganizerProfilePatchRequest request) {
         OrganizerProfile profile = findProfileOrThrow(id);
 
-        if (request.hasOrganizationName()) {
-            profile.setOrganizationName(FieldUtils.requireText(request.getOrganizationName(), "organizationName"));
+        // Omitted or explicit null fields keep their existing values; non-null values are validated
+        if (request.organizationName() != null) {
+            profile.setOrganizationName(FieldUtils.requireText(request.organizationName(), "organizationName"));
         }
-        if (request.hasEmail()) {
-            String email = FieldUtils.requireText(request.getEmail(), "email");
+        if (request.email() != null) {
+            String email = FieldUtils.requireText(request.email(), "email");
             checkEmailUnique(email, id);
             profile.setEmail(email);
         }
-        if (request.hasMission()) {
-            profile.setMission(FieldUtils.requireText(request.getMission(), "mission"));
+        if (request.mission() != null) {
+            profile.setMission(FieldUtils.requireText(request.mission(), "mission"));
         }
-        if (request.hasCauses()) {
-            profile.setCauses(FieldUtils.normalizeTags(request.getCauses(), "causes"));
+        if (request.causes() != null) {
+            profile.setCauses(FieldUtils.normalizeTags(request.causes(), "causes"));
         }
 
         return toResponse(profileRepository.save(profile));
@@ -121,7 +123,7 @@ public class OrganizerProfileService {
                 profile.getOrganizationName(),
                 profile.getEmail(),
                 profile.getMission(),
-                List.copyOf(profile.getCauses())
+                new ArrayList<>(profile.getCauses())
         );
     }
 }

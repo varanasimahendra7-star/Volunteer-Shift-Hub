@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -73,17 +74,18 @@ public class VolunteerShiftService {
     public VolunteerShiftResponse patch(Long id, VolunteerShiftPatchRequest request) {
         VolunteerShift shift = findShiftOrThrow(id);
 
-        if (request.hasTitle()) {
-            shift.setTitle(FieldUtils.requireText(request.getTitle(), "title"));
+        // Omitted or explicit null fields keep their existing values; non-null values are validated
+        if (request.title() != null) {
+            shift.setTitle(FieldUtils.requireText(request.title(), "title"));
         }
-        if (request.hasDescription()) {
-            shift.setDescription(FieldUtils.requireText(request.getDescription(), "description"));
+        if (request.description() != null) {
+            shift.setDescription(FieldUtils.requireText(request.description(), "description"));
         }
-        if (request.hasCauseTags()) {
-            shift.setCauseTags(FieldUtils.normalizeTags(request.getCauseTags(), "causeTags"));
+        if (request.causeTags() != null) {
+            shift.setCauseTags(FieldUtils.normalizeTags(request.causeTags(), "causeTags"));
         }
-        if (request.hasOrganizerId()) {
-            shift.setOwner(findOwnerOrThrow(request.getOrganizerId()));
+        if (request.organizerId() != null) {
+            shift.setOwner(findOwnerOrThrow(request.organizerId()));
         }
 
         return toResponse(shiftRepository.save(shift));
@@ -134,7 +136,7 @@ public class VolunteerShiftService {
                 shift.getId(),
                 shift.getTitle(),
                 shift.getDescription(),
-                List.copyOf(shift.getCauseTags()),
+                new ArrayList<>(shift.getCauseTags()),
                 shift.getOwner().getId()
         );
     }

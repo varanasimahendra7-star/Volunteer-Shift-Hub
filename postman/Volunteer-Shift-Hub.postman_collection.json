@@ -290,7 +290,7 @@
           }
         },
         {
-          "name": "Explicit Null in PATCH (400)",
+          "name": "Explicit Null in PATCH (preserves value - 200)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -302,6 +302,27 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mission\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Blank Field in PATCH (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mission\": \"   \"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
