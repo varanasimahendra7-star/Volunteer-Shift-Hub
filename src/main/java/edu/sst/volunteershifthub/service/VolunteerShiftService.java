@@ -1,20 +1,23 @@
 package edu.sst.volunteershifthub.service;
 
 import edu.sst.volunteershifthub.dto.VolunteerShiftCreateRequest;
+import edu.sst.volunteershifthub.dto.VolunteerShiftPageResponse;
 import edu.sst.volunteershifthub.dto.VolunteerShiftPatchRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftReplaceRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftResponse;
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.entity.VolunteerShift;
+import edu.sst.volunteershifthub.exception.InvalidRequestException;
+import edu.sst.volunteershifthub.exception.OrganizerProfileNotFoundException;
+import edu.sst.volunteershifthub.exception.VolunteerShiftNotFoundException;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.repository.VolunteerShiftRepository;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class VolunteerShiftService {
@@ -32,8 +35,8 @@ public class VolunteerShiftService {
 
     @Transactional
     public VolunteerShiftResponse create(VolunteerShiftCreateRequest request) {
-        String title = FieldUtils.requireText(request.title(), "title");
-        String description = FieldUtils.requireText(request.description(), "description");
+        String title = FieldUtils.requireText(request.title(), "title", 2, 100);
+        String description = FieldUtils.requireText(request.description(), "description", 5, 1000);
         var tags = FieldUtils.normalizeTags(request.causeTags(), "causeTags");
         OrganizerProfile owner = findOwnerOrThrow(request.organizerId());
 
@@ -42,23 +45,28 @@ public class VolunteerShiftService {
     }
 
     @Transactional(readOnly = true)
-    public List<VolunteerShiftResponse> findAll() {
-        return shiftRepository.findAll().stream()
-                .map(this::toResponse)
-                .toList();
+    public VolunteerShiftPageResponse findAll(int page, int size) {
+        Pageable pageable = FieldUtils.pageSortedById(page, size);
+        return toPageResponse(shiftRepository.findAll(pageable));
     }
 
     @Transactional(readOnly = true)
     public VolunteerShiftResponse findById(Long id) {
+        if (id == null || id <= 0) {
+            throw new InvalidRequestException("id must be positive");
+        }
         return toResponse(findShiftOrThrow(id));
     }
 
     @Transactional
     public VolunteerShiftResponse replace(Long id, VolunteerShiftReplaceRequest request) {
+        if (id == null || id <= 0) {
+            throw new InvalidRequestException("id must be positive");
+        }
         VolunteerShift shift = findShiftOrThrow(id);
 
-        String title = FieldUtils.requireText(request.title(), "title");
-        String description = FieldUtils.requireText(request.description(), "description");
+        String title = FieldUtils.requireText(request.title(), "title", 2, 100);
+        String description = FieldUtils.requireText(request.description(), "description", 5, 1000);
         var tags = FieldUtils.normalizeTags(request.causeTags(), "causeTags");
         OrganizerProfile owner = findOwnerOrThrow(request.organizerId());
 
@@ -72,63 +80,69 @@ public class VolunteerShiftService {
 
     @Transactional
     public VolunteerShiftResponse patch(Long id, VolunteerShiftPatchRequest request) {
+        if (id == null || id <= 0) {
+            throw new InvalidRequestException("id must be positive");
+        }
         VolunteerShift shift = findShiftOrThrow(id);
 
-        // Omitted or explicit null fields keep their existing values; non-null values are validated
-        if (request.title() != null) {
-            shift.setTitle(FieldUtils.requireText(request.title(), "title"));
+        if (request.hasTitle()) {
+            shift.setTitle(FieldUtils.requireText(request.getTitle(), "title", 2, 100));
         }
-        if (request.description() != null) {
-            shift.setDescription(FieldUtils.requireText(request.description(), "description"));
+        if (request.hasDescription()) {
+            shift.setDescription(FieldUtils.requireText(request.getDescription(), "description", 5, 1000));
         }
-        if (request.causeTags() != null) {
-            shift.setCauseTags(FieldUtils.normalizeTags(request.causeTags(), "causeTags"));
+        if (request.hasCauseTags()) {
+            shift.setCauseTags(FieldUtils.normalizeTags(request.getCauseTags(), "causeTags"));
         }
-        if (request.organizerId() != null) {
-            shift.setOwner(findOwnerOrThrow(request.organizerId()));
+        if (request.hasOrganizerId()) {
+            shift.setOwner(findOwnerOrThrow(request.getOrganizerId()));
         }
 
         return toResponse(shiftRepository.save(shift));
     }
 
     @Transactional(readOnly = true)
-    public List<VolunteerShiftResponse> searchByTag(String tag) {
-        String cleanTag = FieldUtils.requireText(tag, "tag");
-        return shiftRepository.findDistinctByTag(cleanTag).stream()
-                .map(this::toResponse)
-                .toList();
+    public VolunteerShiftPageResponse searchByTag(String tag, int page, int size) {
+        String cleanTag = FieldUtils.normalizeSearchTag(tag);
+        Pageable pageable = FieldUtils.pageSortedById(page, size);
+        return toPageResponse(shiftRepository.findDistinctByTag(cleanTag, pageable));
     }
 
     @Transactional(readOnly = true)
-    public List<VolunteerShiftResponse> findByOwnerId(Long ownerId) {
-        if (!profileRepository.existsById(ownerId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Organizer profile not found: " + ownerId
-            );
+    public VolunteerShiftPageResponse findByOwnerId(Long ownerId, int page, int size) {
+        if (ownerId == null || ownerId <= 0) {
+            throw new InvalidRequestException("ownerId must be positive");
         }
-        return shiftRepository.findByOwner_Id(ownerId).stream()
-                .map(this::toResponse)
-                .toList();
+        Pageable pageable = FieldUtils.pageSortedById(page, size);
+        if (!profileRepository.existsById(ownerId)) {
+            throw new OrganizerProfileNotFoundException(ownerId);
+        }
+        return toPageResponse(shiftRepository.findByOwner_Id(ownerId, pageable));
     }
 
     private VolunteerShift findShiftOrThrow(Long id) {
         return shiftRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Volunteer shift not found: " + id
-                ));
+                .orElseThrow(() -> new VolunteerShiftNotFoundException(id));
     }
 
     private OrganizerProfile findOwnerOrThrow(Long organizerId) {
         if (organizerId == null || organizerId <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "organizerId must be positive");
+            throw new InvalidRequestException("organizerId must be positive");
         }
         return profileRepository.findById(organizerId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Organizer profile not found: " + organizerId
-                ));
+                .orElseThrow(() -> new OrganizerProfileNotFoundException(organizerId));
+    }
+
+    private VolunteerShiftPageResponse toPageResponse(Page<VolunteerShift> pageResult) {
+        return new VolunteerShiftPageResponse(
+                pageResult.getContent().stream().map(this::toResponse).toList(),
+                pageResult.getNumber(),
+                pageResult.getSize(),
+                pageResult.getTotalElements(),
+                pageResult.getTotalPages(),
+                pageResult.isFirst(),
+                pageResult.isLast()
+        );
     }
 
     private VolunteerShiftResponse toResponse(VolunteerShift shift) {

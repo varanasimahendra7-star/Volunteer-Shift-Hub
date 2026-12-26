@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Volunteer Shift Hub - Lab 02",
-    "description": "Postman collection for testing OrganizerProfile and VolunteerShift endpoints.",
+    "name": "Volunteer Shift Hub - Lab 03",
+    "description": "Postman collection for testing validation, pagination, and global error handling on OrganizerProfile and VolunteerShift endpoints.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -44,13 +44,23 @@
           }
         },
         {
-          "name": "List Profiles",
+          "name": "List Profiles (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles",
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles"]
+              "path": ["api", "profiles"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
             }
           }
         },
@@ -108,17 +118,67 @@
           }
         },
         {
-          "name": "Search Profiles By Tag (Mixed Case)",
+          "name": "Patch Profile (Empty Body No-Op - 200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Profile (Clear Causes with [] - 200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"causes\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Search Profiles By Tag (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/search?tag=EnViRoNmEnT",
+              "raw": "{{baseUrl}}/api/profiles/search?tag=EnViRoNmEnT&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "search"],
               "query": [
                 {
                   "key": "tag",
                   "value": "EnViRoNmEnT"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
                 }
               ]
             }
@@ -151,13 +211,23 @@
           }
         },
         {
-          "name": "List Shifts",
+          "name": "List Shifts (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings",
+              "raw": "{{baseUrl}}/api/listings?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
+              "path": ["api", "listings"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
             }
           }
         },
@@ -215,40 +285,79 @@
           }
         },
         {
-          "name": "Search Shifts By Tag (Mixed Case)",
+          "name": "Search Shifts By Tag (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=ClEaNuP",
+              "raw": "{{baseUrl}}/api/listings/search?tag=cleanup&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "search"],
               "query": [
                 {
                   "key": "tag",
-                  "value": "ClEaNuP"
+                  "value": "cleanup"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
                 }
               ]
             }
           }
         },
         {
-          "name": "Find Shifts By Owner ID",
+          "name": "Find Shifts By Owner ID (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}",
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "by-owner", "{{profileId}}"]
+              "path": ["api", "listings", "by-owner", "{{profileId}}"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Out-of-Range Page (200 Empty Content)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings?page=50&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "50"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "Error Cases",
+      "name": "Validation & Error Cases",
       "item": [
         {
-          "name": "Duplicate Email (409)",
+          "name": "Invalid Profile Body (400)",
           "request": {
             "method": "POST",
             "header": [
@@ -259,7 +368,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"organizationName\": \"Another Group\",\n  \"email\": \"RIVER-TEAM@example.test\",\n  \"mission\": \"Duplicate check\",\n  \"causes\": [\"environment\"]\n}"
+              "raw": "{\n  \"organizationName\": \"a\",\n  \"email\": \"not-an-email\",\n  \"mission\": \"hi\",\n  \"causes\": [\"   \"]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
@@ -269,28 +378,7 @@
           }
         },
         {
-          "name": "Invalid Input (400)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"organizationName\": \"\",\n  \"email\": \"not-an-email\",\n  \"mission\": \"\",\n  \"causes\": []\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profiles",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles"]
-            }
-          }
-        },
-        {
-          "name": "Explicit Null in PATCH (preserves value - 200)",
+          "name": "Explicit Null in PATCH (400)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -311,9 +399,52 @@
           }
         },
         {
-          "name": "Blank Field in PATCH (400)",
+          "name": "Invalid Path ID (400)",
           "request": {
-            "method": "PATCH",
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "0"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Paging Parameters (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=-1&size=101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "-1"
+                },
+                {
+                  "key": "size",
+                  "value": "101"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Missing Search Tag (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"]
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON Body (400)",
+          "request": {
+            "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
@@ -322,12 +453,44 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mission\": \"   \"\n}"
+              "raw": "{ invalid json"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "{{profileId}}"]
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Wrong Parameter Type (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "abc"]
+            }
+          }
+        },
+        {
+          "name": "Duplicate Email (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Another Group\",\n  \"email\": \"RIVER-TEAM@example.test\",\n  \"mission\": \"Duplicate email check\",\n  \"causes\": [\"environment\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
             }
           }
         },
@@ -350,6 +513,17 @@
               "raw": "{{baseUrl}}/api/profiles/9999",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "9999"]
+            }
+          }
+        },
+        {
+          "name": "Unsupported Method (405)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
             }
           }
         }
